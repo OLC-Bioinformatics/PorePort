@@ -20,7 +20,11 @@ else:
         0,
         os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
     )
-    from nanopore_gui.api import FoodPortClient, FoodPortError
+    from nanopore_gui.api import (
+        FoodPortClient,
+        FoodPortError,
+        tls_verification_setting,
+    )
 
 
 from nanopore_gui.reports import build_iteration_report, generate_target_report, load_report
@@ -373,10 +377,7 @@ def main(argv=None):
 
     client = FoodPortClient(
         args.api_base,
-        verify=(
-            os.getenv("FOODPORT_VERIFY_SSL", "false").lower()
-            == "true"
-        ),
+        verify=tls_verification_setting(),
     )
 
     try:

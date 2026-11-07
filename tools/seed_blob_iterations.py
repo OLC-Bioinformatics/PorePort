@@ -21,13 +21,21 @@ from typing import Any
 from urllib.parse import unquote, urlsplit
 
 if __package__:
-    from ..nanopore_gui.api import FoodPortClient
+    from ..nanopore_gui.api import (
+        FoodPortClient,
+        tls_verification_setting,
+        validate_run_name,
+    )
 else:
     sys.path.insert(
         0,
         os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
     )
-    from nanopore_gui.api import FoodPortClient
+    from nanopore_gui.api import (
+        FoodPortClient,
+        tls_verification_setting,
+        validate_run_name,
+    )
 
 
 DEFAULT_FILES = tuple(
@@ -252,6 +260,7 @@ def normalize_wait_plan(
 
 def validate_arguments(args: argparse.Namespace):
     """Validate and normalize seeder inputs before creating a run."""
+    validate_run_name(args.run_name)
     files = tuple(args.files or DEFAULT_FILES)
     barcode_values = tuple(args.barcodes or DEFAULT_BARCODE_VALUES)
 
@@ -526,10 +535,7 @@ def main(argv: list[str] | None = None) -> None:
     service, account, key = storage_client()
     client = FoodPortClient(
         args.api_base,
-        verify=(
-            os.getenv("FOODPORT_VERIFY_SSL", "false").lower()
-            == "true"
-        ),
+        verify=tls_verification_setting(),
     )
 
     try:

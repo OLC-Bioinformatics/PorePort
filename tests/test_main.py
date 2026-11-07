@@ -30,10 +30,10 @@ def test_ssl_verification_disabled_values(monkeypatch, value):
     assert main._ssl_verify_setting() is False
 
 
-def test_ssl_verification_defaults_to_disabled(monkeypatch):
+def test_ssl_verification_defaults_to_enabled(monkeypatch):
     monkeypatch.delenv("FOODPORT_VERIFY_SSL", raising=False)
     monkeypatch.delenv("FOODPORT_CA_BUNDLE", raising=False)
-    assert main._ssl_verify_setting() is False
+    assert main._ssl_verify_setting() is True
 
 
 def test_ssl_verification_can_be_enabled(monkeypatch):
@@ -172,10 +172,11 @@ def test_invalid_startup_combinations_are_rejected(startup, options, message):
 @pytest.mark.parametrize("options, message", [
     (["--headless-test-run"], "requires --headless-run-name"),
     (["--headless-test-run", "--test-directory", "."], "requires --headless-run-name"),
-    (["--headless-test-run", "--test-directory", "missing", "--headless-run-name", "trial"], "readable directory"),
-    (["--headless-test-run", "--test-directory", ".", "--headless-run-name", "trial", "--test-run"], "cannot combine"),
-    (["--headless-test-run", "--test-directory", ".", "--headless-run-name", "trial", "--test-no-finalize"], "cannot combine"),
-    (["--headless-test-run", "--test-directory", ".", "--headless-run-name", "trial", "--headless-timeout", "0"], "must be positive"),
+    (["--headless-test-run", "--headless-run-name", "20260914-gui-test"], "Run name must use"),
+    (["--headless-test-run", "--test-directory", "missing", "--headless-run-name", "260916-trial"], "readable directory"),
+    (["--headless-test-run", "--test-directory", ".", "--headless-run-name", "260916-trial", "--test-run"], "cannot combine"),
+    (["--headless-test-run", "--test-directory", ".", "--headless-run-name", "260916-trial", "--test-no-finalize"], "cannot combine"),
+    (["--headless-test-run", "--test-directory", ".", "--headless-run-name", "260916-trial", "--headless-timeout", "0"], "must be positive"),
 ])
 def test_headless_invalid_options_rejected_before_pairing(startup, options, message):
     with pytest.raises(SystemExit, match=message):
@@ -184,10 +185,10 @@ def test_headless_invalid_options_rejected_before_pairing(startup, options, mess
 
 
 def test_headless_arguments():
-    parsed = main._arguments(["--headless-test-run", "--headless-run-name", "trial",
+    parsed = main._arguments(["--headless-test-run", "--headless-run-name", "260916-trial",
                               "--test-directory", "fixtures", "--headless-timeout", "90"])
     assert parsed.headless_test_run is True
-    assert parsed.headless_run_name == "trial"
+    assert parsed.headless_run_name == "260916-trial"
     assert parsed.test_directory == Path("fixtures")
     assert parsed.headless_timeout == 90
 
@@ -209,7 +210,7 @@ def test_headless_pairing_failure_never_creates_run(startup, monkeypatch, tmp_pa
     monkeypatch.setattr(main.getpass, "getpass", lambda *a: "000000")
     with pytest.raises(RuntimeError, match="pairing denied"):
         main.run(["--headless-test-run", "--test-directory", str(fixture),
-                  "--headless-run-name", "trial"])
+                  "--headless-run-name", "260916-trial"])
     assert client.closed
     assert not hasattr(startup, "window")
 
@@ -288,12 +289,12 @@ def test_headless_pairing_and_report_gated_success(startup, monkeypatch, tmp_pat
     monkeypatch.setattr(main.QApplication, "exec", lambda self: event_loop())
     monkeypatch.setattr(main.QApplication, "quit", lambda self: calls.append("app-quit"), raising=False)
     result = main.run(["--headless-test-run", "--test-directory", str(fixture),
-                       "--headless-run-name", "trial"])
+                       "--headless-run-name", "260916-trial"])
     assert result == 1
     assert calls.index(("pair-1", "123456")) < calls.index("create")
     assert startup.kwargs["headless_test"] is True
     assert startup.kwargs["test_mode"] is True
-    assert ("name", "trial") in calls
+    assert ("name", "260916-trial") in calls
     assert "generate-report" in calls
     assert "window-close" not in calls
 
@@ -341,7 +342,7 @@ def test_headless_cloud_fixture_without_directory(startup, monkeypatch):
     monkeypatch.setattr(main, "QTimer", Timer)
     monkeypatch.setattr(main.webbrowser, "open", lambda url: False)
     monkeypatch.setattr(main.getpass, "getpass", lambda *args: "123456")
-    assert main.run(["--headless-test-run", "--headless-run-name", "trial"]) == 1
+    assert main.run(["--headless-test-run", "--headless-run-name", "260916-trial"]) == 1
     assert startup.kwargs["test_directory"] is None
     assert startup.kwargs["test_mode"] is True
     assert startup.kwargs["test_auto_finalize"] is True

@@ -20,14 +20,14 @@ from PySide6.QtCore import QUrl, QTimer
 
 if __package__:
     from .app_logging import configure_logging, configure_crash_diagnostics
-    from .api import FoodPortClient
+    from .api import FoodPortClient, tls_verification_setting, validate_run_name
     from .storage import QueueStore
     from .reports import repository_asset
     from .ui import MainWindow
 else:
     sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
     from nanopore_gui.app_logging import configure_logging, configure_crash_diagnostics
-    from nanopore_gui.api import FoodPortClient
+    from nanopore_gui.api import FoodPortClient, tls_verification_setting, validate_run_name
     from nanopore_gui.storage import QueueStore
     from nanopore_gui.reports import repository_asset
     from nanopore_gui.ui import MainWindow
@@ -36,10 +36,7 @@ DEFAULT_API = "https://foodport-dev.cloud-nuage.inspection.gc.ca/en-ca/api"
 
 
 def _ssl_verify_setting():
-    value = os.getenv("FOODPORT_VERIFY_SSL", "false").strip().lower()
-    if value in {"0", "false", "no", "off"}:
-        return False
-    return os.getenv("FOODPORT_CA_BUNDLE") or True
+    return tls_verification_setting()
 
 
 def _arguments(argv=None):
@@ -110,6 +107,10 @@ def run(argv=None):
             raise SystemExit("--test-directory must be a readable directory")
         if arguments.headless_timeout <= 0:
             raise SystemExit("--headless-timeout must be positive")
+        try:
+            validate_run_name(arguments.headless_run_name)
+        except ValueError as exc:
+            raise SystemExit(str(exc))
         os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
     if sys.platform == "win32":
         try:

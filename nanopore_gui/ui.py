@@ -25,7 +25,7 @@ from PySide6.QtWidgets import (
     QToolButton, QVBoxLayout, QWidget, QSizePolicy, QToolTip,
 )
 
-from .api import FoodPortClient, FoodPortError
+from .api import FoodPortClient, FoodPortError, validate_run_name
 from .reports import LAB_ADDRESSES, COVERAGE_SUFFICIENT_THRESHOLD, build_iteration_report, generate_target_report, load_report, repository_asset
 from .scanner import StablePod5Scanner
 from .storage import QueueStore
@@ -1298,6 +1298,9 @@ class MainWindow(QMainWindow):
     def _sample_metadata_payload(self):
         samples = []
         seqids = set()
+        selected_barcodes = {
+            int(item.text()) for item in self.barcode_values.selectedItems()
+        }
         for row in range(self.sample_metadata.rowCount()):
             values = [
                 self.sample_metadata.item(row, column).text().strip()
@@ -1309,12 +1312,16 @@ class MainWindow(QMainWindow):
             barcode, seqid, olnid = values
             if not barcode or not seqid:
                 raise ValueError("Each sample needs a barcode and SEQID.")
+            if not olnid:
+                raise ValueError("OLN ID is required for every sample.")
             if not re.fullmatch(r"\d{4}-MIN-\d{4}", seqid):
                 raise ValueError("SEQID must use the format ####-MIN-####.")
             if seqid in seqids:
                 raise ValueError("SEQIDs must be unique.")
             seqids.add(seqid)
             samples.append({"barcode": int(barcode), "seqid": seqid, "olnid": olnid})
+        if {sample["barcode"] for sample in samples} != selected_barcodes:
+            raise ValueError("Provide sample metadata for every selected barcode.")
         return {"samples": samples} if samples else None
 
     def _create_run(self):
@@ -1334,8 +1341,6 @@ class MainWindow(QMainWindow):
         metadata = {
             "barcode_kit": self.barcode_kit.currentText(),
             "barcode_values": [int(item.text()) for item in self.barcode_values.selectedItems()],
-            "lab_name": self.lab_name.currentText(),
-            "reference_database": dict(self._reference_info),
         }
         try:
             sample_metadata = self._sample_metadata_payload()
@@ -2113,7 +2118,12 @@ class MainWindow(QMainWindow):
         self.preflight_list.clear(); checks=[]
         def add(ok, label): checks.append((ok,label)); self.preflight_list.addItem(("PASS: " if ok else "FAIL: ")+label)
         folder=Path(self.folder.text().strip()) if self.folder.text().strip() else None
-        add(bool(self.run_name.text().strip()), "Run name supplied")
+        try:
+            validate_run_name(self.run_name.text())
+            valid_run_name = True
+        except ValueError:
+            valid_run_name = False
+        add(valid_run_name, "Run name matches FoodPort format")
         add(bool(self.barcode_values.selectedItems()), "At least one barcode selected")
         try: payload=self._sample_metadata_payload(); add(bool(payload and payload.get("samples")), "Sample metadata complete and unique")
         except ValueError as exc: add(False, "Sample metadata: {0}".format(exc))
@@ -2314,11 +2324,11 @@ class MainWindow(QMainWindow):
             self.pair_button: "Open FoodPort in a browser to authorize the GUI.",
             self.pair_code: "Enter the one-time code displayed by FoodPort.",
             self.pair_code_button: "Complete FoodPort sign-in using the one-time code.",
-            self.run_name: "Name used for the FoodPort run and generated reports.",
+            self.run_name: "FoodPort run name: 5-6 digits, then '-' or '_' and a lowercase suffix.",
             self.barcode_kit: "Barcode kit used for this sequencing run.",
             self.lab_name: "Laboratory responsible for this run.",
             self.barcode_values: "Select all barcodes included in the run.",
-            self.sample_metadata: "Enter a SEQID and optional OLNID for each barcode; spreadsheet copy and paste is supported.",
+            self.sample_metadata: "Enter a SEQID and OLN ID for each selected barcode; spreadsheet copy and paste is supported.",
             self.import_metadata_button: "Import Barcode, SEQID, and OLNID columns from CSV.",
             self.export_metadata_button: "Export the displayed sample metadata to CSV.",
             self.save_setup_button: "Save the current run setup, barcode selection, sample metadata, POD5 source, reference database, and upload settings to a JSON file.",

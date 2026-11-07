@@ -1,7 +1,11 @@
 import requests
 import pytest
 
-from nanopore_gui.api import FoodPortClient, FoodPortError
+from nanopore_gui.api import (
+    FoodPortClient,
+    FoodPortError,
+    tls_verification_setting,
+)
 
 
 def test_login_network_error_is_normalized(monkeypatch):
@@ -53,7 +57,7 @@ def test_foodport_lifecycle_uses_authenticated_api_requests(monkeypatch):
     monkeypatch.setattr(client.session, "request", request)
 
     client.login("operator", "password")
-    assert client.create_run("run") == {"run_id": 42}
+    assert client.create_run("260916-run") == {"run_id": 42}
     assert client.status(42)["workflow_state"] == "uploading"
     assert client.latest_result(42)["workflow_state"] == "uploading"
     assert client.prepare_file(42, "pass/sample.pod5", 10)["file_id"] == 9
@@ -82,13 +86,42 @@ def test_create_run_includes_optional_run_metadata(monkeypatch):
 
     monkeypatch.setattr(client.session, "request", request)
     client.create_run(
-        "run", {"sample_metadata": {"sample_id": "S1"}},
+        "260916-run", {"sample_metadata": {"sample_id": "S1"}},
     )
 
     assert captured["json"] == {
-        "run_name": "run",
+        "run_name": "260916-run",
         "sample_metadata": {"sample_id": "S1"},
     }
+
+
+def test_create_run_rejects_names_outside_foodport_contract(monkeypatch):
+    client = FoodPortClient("https://example.test")
+    requested = []
+    monkeypatch.setattr(
+        client.session, "request",
+        lambda *args, **kwargs: requested.append((args, kwargs)),
+    )
+
+    for run_name in ("run", "20260914-gui-test", "260916-run!"):
+        with pytest.raises(ValueError, match="Run name must use"):
+            client.create_run(run_name)
+
+    assert requested == []
+
+
+def test_tls_verification_defaults_to_enabled(monkeypatch):
+    monkeypatch.delenv("FOODPORT_VERIFY_SSL", raising=False)
+    monkeypatch.delenv("FOODPORT_CA_BUNDLE", raising=False)
+
+    assert tls_verification_setting() is True
+
+
+def test_tls_verification_can_use_a_trusted_ca_bundle(monkeypatch):
+    monkeypatch.delenv("FOODPORT_VERIFY_SSL", raising=False)
+    monkeypatch.setenv("FOODPORT_CA_BUNDLE", "/tmp/trusted-ca.pem")
+
+    assert tls_verification_setting() == "/tmp/trusted-ca.pem"
 
 
 def test_create_run_logs_safe_payload_shape(monkeypatch, caplog):
@@ -440,6 +473,7 @@ def test_iteration_csv_outputs_selects_scheduler_results_only():
     manifest = {"result_manifest": {"outputs": [
         {"blob_name": "scheduler/results/a.csv"},
         {"name": "b.csv", "kind": "result"},
+        {"name": "unavailable.csv", "kind": "result", "available": False},
         {"name": "c.csv", "kind": "other"},
         {"name": "figure.png", "kind": "result"},
         "invalid entry",

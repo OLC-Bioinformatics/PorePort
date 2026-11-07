@@ -23,7 +23,7 @@ python -m pytest tests/
 
 ## Configure the connection
 
-`FOODPORT_API_BASE` overrides the development API URL defined in `nanopore_gui/main.py`. The current development default disables TLS certificate verification. **Do not use that default with production or sensitive data:** an unverified connection is vulnerable to interception. To verify against a public CA or a trusted internal CA bundle:
+`FOODPORT_API_BASE` overrides the development API URL defined in `nanopore_gui/main.py`. TLS certificate verification is enabled by default. To verify against a trusted internal CA bundle:
 
 ```bash
 export FOODPORT_VERIFY_SSL=true
@@ -32,19 +32,19 @@ export FOODPORT_VERIFY_SSL=true
 python -m nanopore_gui
 ```
 
-`FOODPORT_VERIFY_SSL=false` explicitly retains the insecure development behaviour. Set the CA bundle only to a certificate you trust. The setting applies to FoodPort API requests and direct SAS uploads made through the API client; the optional Azure SDK cloud-copy test fixture has its own SDK transport configuration.
+`FOODPORT_VERIFY_SSL=false` explicitly disables verification and is insecure; use it only for isolated development when the server certificate cannot be trusted. Set the CA bundle only to a certificate you trust. The setting applies to FoodPort API requests and direct SAS uploads made through the API client; the optional Azure SDK cloud-copy test fixture has its own SDK transport configuration.
 
 The local queue and diagnostic log live under the application-data location selected by the current code (`APPDATA` on Windows, otherwise the home directory). The log is at `NanoporeCloudGUI/logs/nanopore-gui.log` and rotates at 5 MB with three backups. The Linux data-directory layout is still under review. Avoid sharing logs without reviewing them. Authentication tokens, pairing codes, passwords, and SAS query values must not be logged; API paths, status codes, and upload failures are recorded for troubleshooting.
 
 ## Operator workflow
 
 1. Sign in to FoodPort in a browser, approve GUI pairing, and enter the one-time pairing code in the desktop app. The app exchanges that code for its own API token; it does not receive a FoodPort password or browser session cookie.
-2. In Run setup, enter a run name, choose the laboratory and barcode kit, select the used barcodes, fill in SEQID and OLN ID for each selected barcode, and choose the POD5 directory. Complete the preflight checks and create the run.
+2. In Run setup, enter a run name (5-6 digits, then a hyphen or underscore and a lowercase suffix), choose the laboratory and barcode kit, select the used barcodes, fill in SEQID and OLN ID for each selected barcode, and choose the POD5 directory. Complete the preflight checks and create the run.
 3. Keep the GUI open as the scanner finds stable `.pod5` files. The default stability interval is 180 seconds and the default upload concurrency is three workers; both are adjustable. The local queue survives restarts, including interrupted uploads. Review and retry failed uploads before finalizing.
 4. Monitor processing and live iteration results. Use the live report table to navigate iterations and filter rows. Generate the target report for the latest cached iteration when it is available; the app can open locally generated report documents and figures.
 5. When sequencing is complete and uploads are resolved, use **Finalize run** to stop intake and request graceful shutdown. You can open a saved run for read-only report viewing with `--view-run RUN_ID`.
 
-The run metadata includes `barcode_kit`, numeric `barcode_values`, sample `seqid`/`olnid` values, the selected laboratory, and reference-database choices. Processing and scheduler configuration remain on the backend. The GUI polls run status while a run is active and shows progress, reports, and available output links. The legacy scheduler CSV is not required for this API workflow.
+FoodPort receives `barcode_kit`, numeric `barcode_values`, and sample `seqid`/`olnid` values. The selected laboratory and reference-database identity are retained in the local queue for desktop report generation; they are not sent as unsupported FoodPort fields. Processing uses the reference and scheduler configuration installed on the backend. The GUI polls run status while a run is active and shows progress, reports, and available output links. The legacy scheduler CSV is not required for this API workflow.
 
 ## Test-run modes
 
@@ -71,8 +71,8 @@ The default wave delay is 150 seconds. `--test-directory` is optional with `--te
 This opt-in test creates and finalizes a **real FoodPort run**. Without `--test-directory`, it uses the same cloud-copy fixture and test metadata as interactive `--test-run`. Add `--test-directory` to use approved local POD5 fixtures instead. The approval URL appears in the SSH terminal; open it in an authorized browser, then enter the one-time code in the terminal. Cloud-copy mode requires an approved `AZURE_STORAGE_CONNECTION_STRING` on the controlled test host; local-fixture mode does not. Use a unique name and a trusted TLS configuration:
 
 ```bash
-FOODPORT_VERIFY_SSL=false python -m nanopore_gui \
-  --headless-test-run --headless-run-name UNIQUE_TEST_RUN
+python -m nanopore_gui \
+  --headless-test-run --headless-run-name 261106-uniquetest
 ```
 
 `--headless-timeout` defaults to 14400 seconds. Do not combine headless mode with `--test-run`, `--view-run`, or `--test-no-finalize`. A unit-test pass does not establish a live end-to-end pass; check remote run state after timeout or failure before retrying. This is a developer test mode, not a frontline workflow.

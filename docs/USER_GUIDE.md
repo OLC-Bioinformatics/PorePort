@@ -31,8 +31,8 @@ The GUI writes rotating diagnostic logs under `%APPDATA%/NanoporeCloudGUI/logs` 
 The opt-in `--headless-test-run` uses terminal pairing and the cloud-copy fixture by default (local POD5 fixtures require `--test-directory`) without visible GUI interaction. It creates and finalizes a real FoodPort test run. Use approved fixtures and a unique name; this is not a frontline workflow:
 
 ```bash
-FOODPORT_VERIFY_SSL=false python -m nanopore_gui \
-  --headless-test-run --headless-run-name UNIQUE_TEST_RUN
+python -m nanopore_gui \
+  --headless-test-run --headless-run-name 261106-uniquetest
 ```
 
 The default `--headless-timeout` is 14400 seconds. Cloud-copy mode requires `AZURE_STORAGE_CONNECTION_STRING` on the controlled test host; local-fixture mode does not. The 181 Linux source tests passed, but no live headless end-to-end success has been reported. See [testing](TESTING.md).

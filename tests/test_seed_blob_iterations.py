@@ -23,7 +23,7 @@ def _load_tool(filename, module_name):
 seed = _load_tool("seed_blob_iterations.py", "seed_blob_iterations_tested")
 
 def test_default_release_plan_and_waits():
-    args = seed.parse_args(["--run-name", "test-run"])
+    args = seed.parse_args(["--run-name", "260916-testrun"])
     files, barcodes, sizes, waits = seed.validate_arguments(args)
     assert len(files) == 23
     assert barcodes == (3, 4)
@@ -32,13 +32,20 @@ def test_default_release_plan_and_waits():
 
 
 def test_rejects_invalid_plan_before_creating_run():
-    args = seed.parse_args(["--run-name", "test-run", "--release-size", "22"])
+    args = seed.parse_args(["--run-name", "260916-testrun", "--release-size", "22"])
     with pytest.raises(ValueError):
         seed.validate_arguments(args)
     with pytest.raises(ValueError):
         seed.normalize_wait_plan([1, 2], 5)
     with pytest.raises(ValueError):
         seed.normalize_wait_plan([-1], 2)
+
+
+def test_rejects_invalid_run_name_before_creating_run():
+    args = seed.parse_args(["--run-name", "20260914-gui-test"])
+
+    with pytest.raises(ValueError, match="Run name must use"):
+        seed.validate_arguments(args)
 
 
 @pytest.fixture
@@ -75,7 +82,7 @@ def test_copy_failure_never_marks_file_complete(monkeypatch, fake_azure):
     # Azure imports are inside copy_file; use installed SDK in the GUI environment.
     from azure.storage.blob import BlobClient
     monkeypatch.setattr(BlobClient, "from_blob_url", lambda url: Mock())
-    args = seed.parse_args(["--run-name", "test-run"])
+    args = seed.parse_args(["--run-name", "260916-testrun"])
     with pytest.raises(RuntimeError, match="copy failed"):
         seed.copy_file(client, service, "example", "key", args, 42,
                        "one.pod5", 1)
@@ -101,7 +108,7 @@ def test_successful_copy_returns_prepared_record(monkeypatch, fake_azure):
     from azure.storage.blob import BlobClient
     upload = Mock()
     monkeypatch.setattr(BlobClient, "from_blob_url", lambda url: upload)
-    args = seed.parse_args(["--run-name", "test-run"])
+    args = seed.parse_args(["--run-name", "260916-testrun"])
     prepared = seed.copy_file(client, service, "example", "key", args, 42,
                               "one.pod5", 1)
     assert prepared["file_id"] == 12

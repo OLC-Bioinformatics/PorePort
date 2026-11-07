@@ -40,6 +40,6 @@ On a Windows workstation with Python 3.12.14, the operator reported `python -m p
 With an approved local fixture and unique run name, use terminal pairing, then verify uploads, result publication, locally generated report, finalization and remote cleanup. Record run ID, source commit, host, image version, redacted logs and exit status. The mode creates a real run and finalizes it; investigate remote state before retrying after failure or timeout. A complete workflow without a locally generated report must not count as a successful headless test.
 
 ```bash
-FOODPORT_VERIFY_SSL=false python -m nanopore_gui \
-  --headless-test-run --headless-run-name UNIQUE_TEST_RUN
+python -m nanopore_gui \
+  --headless-test-run --headless-run-name 261106-uniquetest
 ```

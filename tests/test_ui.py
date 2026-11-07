@@ -104,7 +104,7 @@ def test_run_form_entry_queues_create_task_with_metadata(tmp_path, monkeypatch):
     _application, window = make_window(tmp_path)
     window._set_enabled(True)
     window.run_name.setText("")
-    QTest.keyClicks(window.run_name, "20260914-gui-test")
+    QTest.keyClicks(window.run_name, "260914-gui-test")
     window.barcode_values.item(0).setSelected(True)
     window.sample_metadata.item(0, 1).setText("2026-MIN-0001")
     window.sample_metadata.item(0, 2).setText("OLN-1")
@@ -116,12 +116,10 @@ def test_run_form_entry_queues_create_task_with_metadata(tmp_path, monkeypatch):
     assert len(window.api_pool.tasks) == 1
     window.api_pool.tasks[0].operation()
     assert window.client.create_run_calls == [(
-        "20260914-gui-test",
+        "260914-gui-test",
         {
             "barcode_kit": "SQK-RBK114-24",
             "barcode_values": [1],
-            "lab_name": "OLC",
-            "reference_database": {},
             "sample_metadata": {
                 "samples": [{
                     "barcode": 1,
@@ -131,6 +129,9 @@ def test_run_form_entry_queues_create_task_with_metadata(tmp_path, monkeypatch):
             },
         },
     )]
+    local_metadata = window._run_metadata()
+    assert local_metadata["lab_name"] == "OLC"
+    assert local_metadata["reference_database"] == {}
 
 
 def test_barcode_selector_is_a_compact_tiled_multi_select(tmp_path):
@@ -327,6 +328,7 @@ def test_sample_metadata_requires_unique_well_formed_seqids(tmp_path):
     _application, window = make_window(tmp_path)
     for index in (0, 1):
         window.barcode_values.item(index).setSelected(True)
+        window.sample_metadata.item(index, 2).setText("OLN-{0}".format(index + 1))
     window.sample_metadata.item(0, 1).setText("invalid")
     with pytest.raises(ValueError, match="SEQID must use"):
         window._sample_metadata_payload()
@@ -336,6 +338,31 @@ def test_sample_metadata_requires_unique_well_formed_seqids(tmp_path):
         window._sample_metadata_payload()
     window.sample_metadata.item(1, 1).setText("2026-MIN-0002")
     assert [sample["barcode"] for sample in window._sample_metadata_payload()["samples"]] == [1, 2]
+
+
+def test_sample_metadata_requires_olnid_for_every_selected_barcode(tmp_path):
+    import pytest
+    _application, window = make_window(tmp_path)
+    window.barcode_values.item(0).setSelected(True)
+    window.sample_metadata.item(0, 1).setText("2026-MIN-0001")
+
+    with pytest.raises(ValueError, match="OLN ID is required"):
+        window._sample_metadata_payload()
+
+
+def test_preflight_rejects_invalid_run_names_and_accepts_contract_names(tmp_path):
+    _application, window = make_window(tmp_path)
+    window.test_mode = True
+    window._inspect_reference = lambda: True
+    window.barcode_values.item(0).setSelected(True)
+    window.sample_metadata.item(0, 1).setText("2026-MIN-0001")
+    window.sample_metadata.item(0, 2).setText("OLN-1")
+
+    window.run_name.setText("260916-lab")
+    assert window._run_preflight()
+
+    window.run_name.setText("20260914-gui-test")
+    assert not window._run_preflight()
 
 
 def test_barcode_selection_preserves_existing_metadata(tmp_path):

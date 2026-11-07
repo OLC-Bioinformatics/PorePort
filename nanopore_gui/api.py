@@ -18,6 +18,27 @@ from urllib3.exceptions import InsecureRequestWarning
 
 logger = logging.getLogger("nanopore_gui.api")
 
+_RUN_NAME_PATTERN = re.compile(r"\d{5,6}[-_][a-z]+")
+
+
+def tls_verification_setting():
+    """Resolve the shared TLS verification setting for API and SAS requests."""
+    value = os.getenv("FOODPORT_VERIFY_SSL", "true").strip().lower()
+    if value in {"0", "false", "no", "off"}:
+        return False
+    return os.getenv("FOODPORT_CA_BUNDLE") or True
+
+
+def validate_run_name(run_name: str) -> str:
+    """Validate a run name against FoodPort's Nanopore API contract."""
+    name = str(run_name or "").strip()
+    if not _RUN_NAME_PATTERN.fullmatch(name):
+        raise ValueError(
+            "Run name must use 5-6 digits followed by '-' or '_' and "
+            "lowercase letters."
+        )
+    return name
+
 
 def _error_message(value):
     """Return the first useful error message found in a nested value."""
@@ -356,6 +377,7 @@ class FoodPortClient:
         metadata: dict | None = None,
     ) -> dict:
         """Create a FoodPort Nanopore run."""
+        run_name = validate_run_name(run_name)
         payload = {"run_name": run_name}
         if metadata:
             payload.update(
@@ -480,6 +502,8 @@ class FoodPortClient:
         """Return scheduler result CSV entries from an iteration manifest."""
         csv_outputs = []
         for output in self.result_outputs(result):
+            if output.get("available") is False:
+                continue
             name = str(output.get("blob_name") or output.get("path") or output.get("name") or "")
             kind = str(output.get("kind") or "").lower()
             normalized = "/" + name.lower().lstrip("/")

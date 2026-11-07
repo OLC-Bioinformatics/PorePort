@@ -33,10 +33,10 @@ Iteration artifacts are under `run-reports/run-1234/`. Add `--watch` to poll for
 export FOODPORT_API_BASE='https://your-authorized-portal.example/en-ca/api'
 export FOODPORT_VERIFY_SSL=true
 # Set AZURE_STORAGE_CONNECTION_STRING via an approved secret store; never echo it.
-python tools/seed_blob_iterations.py --run-name UNIQUE_TEST_RUN --pairing --no-finalize
+python tools/seed_blob_iterations.py --run-name 261106-uniquetest --pairing --no-finalize
 ```
 
-The original tools default `FOODPORT_VERIFY_SSL` to false; set it to `true` where the certificate chain is trusted. Neither tool's JSON redaction makes terminal output, environment variables, or original Azure logs safe to share. Keep run IDs, storage copies and local output folders in the test cleanup record.
+TLS verification is enabled by default; set `FOODPORT_VERIFY_SSL=false` only for isolated development with an untrusted test certificate. Neither tool's JSON redaction makes terminal output, environment variables, or original Azure logs safe to share. Keep run IDs, storage copies and local output folders in the test cleanup record.
 
 ## Installation and tests
 

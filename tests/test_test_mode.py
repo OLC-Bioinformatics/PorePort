@@ -70,6 +70,7 @@ def test_cloud_waves_can_skip_finalize_or_cancel_before_copy(monkeypatch):
 
 
 def test_local_controller_releases_pod5_and_waits_for_upload(tmp_path, monkeypatch):
+    monkeypatch.setattr(mode, "DEFAULT_RELEASE_SIZES", (1,))
     source = tmp_path / "source"
     source.mkdir()
     (source / "a.pod5").write_bytes(b"POD5")
@@ -100,10 +101,12 @@ def test_local_controller_reports_empty_source(tmp_path):
                                           failed=errors.append)
     controller._run()
     assert len(errors) == 1
-    assert "does not contain POD5" in str(errors[0])
+    assert "exactly 23 POD5 files" in str(errors[0])
+    assert "found 0" in str(errors[0])
 
 
 def test_local_controller_reports_failed_upload(tmp_path, monkeypatch):
+    monkeypatch.setattr(mode, "DEFAULT_RELEASE_SIZES", (1,))
     source = tmp_path / "source"
     source.mkdir()
     (source / "a.pod5").write_bytes(b"POD5")
@@ -119,6 +122,6 @@ def test_local_controller_reports_failed_upload(tmp_path, monkeypatch):
     try:
         controller._run()
         assert len(errors) == 1
-        assert "Retry failed uploads" in str(errors[0])
+        assert "A local test-wave upload failed." in str(errors[0])
     finally:
         store.close()
