@@ -7,4 +7,4 @@ matplotlib==3.11.2
 pytest==9.1.1
 reportlab==5.0.1
 requests==2.34.2
-urllib3==2.7.0
+urllib3==2.8.0
